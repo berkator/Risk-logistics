@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RiskAI Logistics Pro</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-deep: #010810;
+            --bg-card: rgba(4, 14, 30, 0.95);
+            --bg-panel: rgba(2, 10, 22, 0.98);
+            --accent: #00c8ff;
+            --accent2: #0066ff;
+            --success: #00ff88;
+            --danger: #ff3355;
+            --warning: #ffaa00;
+            --border: rgba(0, 200, 255, 0.2);
+            --border-bright: rgba(0, 200, 255, 0.6);
+            --glow: 0 0 20px rgba(0, 200, 255, 0.4);
+            --glow-sm: 0 0 10px rgba(0, 200, 255, 0.25);
+            --text: #c8dff0;
+            --text-dim: rgba(180, 210, 240, 0.55);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: var(--bg-deep);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background-image:
+                radial-gradient(ellipse at 20% 50%, rgba(0, 80, 200, 0.07) 0%, transparent 55%),
+                radial-gradient(ellipse at 80% 20%, rgba(0, 160, 255, 0.05) 0%, transparent 50%),
+                repeating-linear-gradient(0deg, rgba(0, 200, 255, 0.015) 0px, rgba(0, 200, 255, 0.015) 1px, transparent 1px, transparent 35px),
+                repeating-linear-gradient(90deg, rgba(0, 200, 255, 0.01) 0px, rgba(0, 200, 255, 0.01) 1px, transparent 1px, transparent 35px);
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 28px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.6), 0 1px 0 var(--border-bright);
+            z-index: 100;
+            flex-shrink: 0;
+        }
+        .logo {
+            font-family: 'Orbitron', monospace;
+            font-weight: 900;
+            font-size: 20px;
+            letter-spacing: 3px;
+            color: var(--accent);
+            text-shadow: 0 0 12px var(--accent), 0 0 30px rgba(0, 200, 255, 0.3);
+        }
+        .logo span { color: #fff; text-shadow: none; }
+        .header-center {
+            display: flex;
+            gap: 30px;
+            font-size: 12px;
+            font-family: 'Orbitron', monospace;
+            color: var(--text-dim);
+            letter-spacing: 1.5px;
+        }
+        .header-stat { text-align: center; }
+        .header-stat-val { color: var(--success); font-size: 14px; font-weight: 600; display: block; }
+        .live-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 1.5s infinite;
+            margin-right: 6px;
+        }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .header-right { font-size: 12px; color: var(--text-dim); font-family: 'Orbitron', monospace; text-align: right; }
+        #clock { color: var(--accent); font-size: 18px; display: block; }
+
+        /* ===== LAYOUT ===== */
+        .layout {
+            display: grid;
+            grid-template-columns: 300px 1fr 340px;
+            gap: 0;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ===== LEFT SIDEBAR ===== */
+        .sidebar {
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            padding: 20px 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-track { background: transparent; }
+        .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        .section-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--accent);
+            text-transform: uppercase;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 4px;
+        }
+
+        .field-group { display: flex; flex-direction: column; gap: 6px; }
+        .field-label {
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            font-family: 'Orbitron', monospace;
+        }
+
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            background: rgba(0, 30, 60, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 14px;
+            font-weight: 500;
+            outline: none;
+            cursor: pointer;
+            transition: 0.2s;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300c8ff' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+        select:focus { border-color: var(--accent); box-shadow: var(--glow-sm); }
+        select option { background: #050f1e; color: var(--text); }
+
+        /* Transport type cards */
+        .transport-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .t-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            background: rgba(0, 30, 60, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .t-card:hover { background: rgba(0, 60, 120, 0.4); border-color: rgba(0, 200, 255, 0.4); }
+        .t-card.active {
+            background: rgba(0, 100, 200, 0.2);
+            border-color: var(--accent);
+            box-shadow: var(--glow-sm), inset 0 0 20px rgba(0, 200, 255, 0.05);
+        }
+        .t-card .t-icon { font-size: 22px; width: 32px; text-align: center; }
+        .t-card .t-info { flex: 1; }
+        .t-card .t-name { font-weight: 600; color: #fff; font-size: 13px; }
+        .t-card .t-sub { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+        .t-card .t-check {
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            border: 1.5px solid var(--border);
+            display: flex; align-items: center; justify-content: center;
+            transition: 0.2s;
+        }
+        .t-card.active .t-check {
+            background: var(--accent);
+            border-color: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+        .t-card.active .t-check::after { content: '✓'; font-size: 9px; color: #000; font-weight: 900; }
+
+        /* Analyze button */
+        .btn-analyze {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #0044cc, #00aaff);
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-family: 'Orbitron', monospace;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: 0.2s;
+            text-transform: uppercase;
+            box-shadow: 0 4px 20px rgba(0, 120, 255, 0.35);
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-analyze::before {
+            content: '';
+            position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+            transition: 0.5s;
+        }
+        .btn-analyze:hover::before { left: 100%; }
+        .btn-analyze:hover { transform: translateY(-1px); box-shadow: 0 6px 25px rgba(0, 150, 255, 0.5); }
+        .btn-analyze:active { transform: translateY(0); }
+
+        /* ===== MAP ===== */
+        #map {
+            flex: 1;
+            z-index: 1;
+        }
+        .leaflet-container { background: #040d1a !important; }
+
+        /* ===== RIGHT RESULTS PANEL ===== */
+        .results-panel {
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .results-header {
+            padding: 18px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .results-header h3 {
+            font-family: 'Orbitron', monospace;
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: var(--accent);
+        }
+        .results-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .results-body::-webkit-scrollbar { width: 4px; }
+        .results-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        /* Empty state */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dim);
+            text-align: center;
+            gap: 12px;
+            padding: 20px;
+        }
+        .empty-icon {
+            font-size: 48px;
+            opacity: 0.3;
+            filter: grayscale(1);
+        }
+        .empty-text { font-size: 13px; letter-spacing: 1px; line-height: 1.8; font-family: 'Orbitron', monospace; }
+
+        /* Risk banner */
+        .risk-banner {
+            padding: 16px 18px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid;
+        }
+        .risk-banner.safe { background: rgba(0, 255, 136, 0.08); border-color: rgba(0, 255, 136, 0.3); }
+        .risk-banner.warn { background: rgba(255, 170, 0, 0.08); border-color: rgba(255, 170, 0, 0.3); }
+        .risk-banner.critical { background: rgba(255, 51, 85, 0.08); border-color: rgba(255, 51, 85, 0.3); }
+        .risk-icon-big { font-size: 32px; }
+        .risk-label { font-family: 'Orbitron', monospace; font-size: 12px; letter-spacing: 2px; margin-bottom: 4px; }
+        .risk-banner.safe .risk-label { color: var(--success); }
+        .risk-banner.warn .risk-label { color: var(--warning); }
+        .risk-banner.critical .risk-label { color: var(--danger); }
+        .risk-score-text { font-size: 26px; font-weight: 700; font-family: 'Orbitron', monospace; }
+        .risk-banner.safe .risk-score-text { color: var(--success); text-shadow: 0 0 10px var(--success); }
+        .risk-banner.warn .risk-score-text { color: var(--warning); text-shadow: 0 0 10px var(--warning); }
+        .risk-banner.critical .risk-score-text { color: var(--danger); text-shadow: 0 0 10px var(--danger); }
+
+        /* Stat row */
+        .stat-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .stat-box {
+            background: rgba(0, 30, 60, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stat-val { font-family: 'Orbitron', monospace; font-size: 18px; font-weight: 700; color: var(--accent); }
+        .stat-lbl { font-size: 10px; letter-spacing: 1.5px; color: var(--text-dim); margin-top: 4px; text-transform: uppercase; font-family: 'Orbitron', monospace; }
+
+        /* Info card */
+        .info-card {
+            background: rgba(0, 20, 45, 0.6);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+        }
+        .info-card-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 7px 0;
+            border-bottom: 1px solid rgba(0, 200, 255, 0.07);
+            font-size: 13px;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-key { color: var(--text-dim); font-size: 12px; }
+        .info-val { color: #e0f0ff; font-weight: 600; font-size: 13px; }
+
+        /* AI Recommendation */
+        .ai-rec {
+            background: linear-gradient(135deg, rgba(0, 60, 140, 0.3), rgba(0, 20, 60, 0.4));
+            border: 1px solid rgba(0, 150, 255, 0.3);
+            border-radius: 10px;
+            padding: 14px;
+        }
+        .ai-rec-title {
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--accent);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ai-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 6px var(--accent); animation: pulse 1.5s infinite; }
+        .ai-rec-text { font-size: 13px; line-height: 1.6; color: var(--text); }
+
+        /* Risk meter */
+        .risk-meter { margin-top: 6px; }
+        .risk-meter-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; font-family: 'Orbitron', monospace; letter-spacing: 1px; }
+        .meter-track { height: 6px; background: rgba(255,255,255,0.05); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+        .meter-fill { height: 100%; border-radius: 6px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* Scan animation */
+        @keyframes scanIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .result-item { animation: scanIn 0.4s ease forwards; }
+        .result-item:nth-child(2) { animation-delay: 0.07s; }
+        .result-item:nth-child(3) { animation-delay: 0.14s; }
+        .result-item:nth-child(4) { animation-delay: 0.21s; }
+        .result-item:nth-child(5) { animation-delay: 0.28s; }
+
+        /* Scanning state */
+        .scanning-overlay {
+            position: absolute;
+            inset: 0;
+            background: var(--bg-panel);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+        .scanning-overlay.hidden { opacity: 0; pointer-events: none; }
+        .scan-ring {
+            width: 60px; height: 60px;
+            border: 2px solid transparent;
+            border-top-color: var(--accent);
+            border-right-color: rgba(0, 200, 255, 0.3);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .scan-text { font-family: 'Orbitron', monospace; font-size: 11px; letter-spacing: 3px; color: var(--accent); }
+
+        /* Leaflet custom styles - real map, no filters */
+    </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+    <div class="logo">RISK<span>AI</span> <span style="color: var(--text-dim); font-size: 14px; font-weight: 400;">LOGISTICS</span> <span style="color: var(--accent); font-size: 14px;">PRO</span></div>
+    <div class="header-center">
+        <div class="header-stat">
+            <span class="header-stat-val">MIDDLE CORRIDOR</span>
+            ACTIVE ROUTE
+        </div>
+        <div class="header-stat">
+            <span class="header-stat-val" id="h-routes">9</span>
+            LOCATIONS
+        </div>
+        <div class="header-stat">
+            <span class="header-stat-val"><span class="live-dot"></span>ACTIVE</span>
+            SYSTEM
+        </div>
+    </div>
+    <div class="header-right">
+        <span id="clock">00:00:00</span>
+        <span id="hdate" style="font-size:10px; opacity: 0.6;"></span>
+    </div>
+</header>
+
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+        <div>
+            <div class="section-title">Transport Type</div>
+            <div class="transport-cards" id="transportCards">
+                <div class="t-card active" data-val="truck" onclick="selectTransport(this)">
+                    <div class="t-icon">🚛</div>
+                    <div class="t-info">
+                        <div class="t-name">Freight Truck</div>
+                        <div class="t-sub">TIR / Container</div>
+                    </div>
+                    <div class="t-check"></div>
+                </div>
+                <div class="t-card" data-val="train" onclick="selectTransport(this)">
+                    <div class="t-icon">🚂</div>
+                    <div class="t-info">
+                        <div class="t-name">Railway</div>
+                        <div class="t-sub">ADY / Freight Train</div>
+                    </div>
+                    <div class="t-check"></div>
+                </div>
+                <div class="t-card" data-val="ship" onclick="selectTransport(this)">
+                    <div class="t-icon">🚢</div>
+                    <div class="t-info">
+                        <div class="t-name">Sea Transport</div>
+                        <div class="t-sub">Alat Port</div>
+                    </div>
+                    <div class="t-check"></div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-title">Cargo Category</div>
+            <div class="field-group">
+                <select id="cargo">
+                    <option value="standart">📦 Standard Goods</option>
+                    <option value="haz">⚠️ Hazardous Cargo (ADR)</option>
+                    <option value="cold">❄️ Perishable Goods (Reefer)</option>
+                </select>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-title">Route</div>
+            <div class="field-group">
+                <div class="field-label">Origin</div>
+                <select id="origin"></select>
+                <div class="field-label" style="margin-top:8px;">Destination</div>
+                <select id="destination"></select>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-title">Weather Conditions</div>
+            <div class="field-group">
+                <select id="weather">
+                    <option value="clear">☀️ Clear</option>
+                    <option value="rain">🌧️ Rainy / Foggy</option>
+                    <option value="storm">⛈️ Strong Khazri / Storm</option>
+                </select>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-title">Political &amp; Geopolitical Risks</div>
+            <div class="field-group">
+                <div class="field-label">Political Situation</div>
+                <select id="political">
+                    <option value="stable">🟢 Stable</option>
+                    <option value="tension">🟡 Tension / Instability</option>
+                    <option value="conflict">🔴 Conflict / Crisis</option>
+                </select>
+            </div>
+        </div>
+
+        <div>
+            <div class="section-title">Regulatory &amp; External Factors</div>
+            <div class="field-group">
+                <div class="field-label">Regulatory Changes</div>
+                <select id="regulatory">
+                    <option value="none">✅ No Changes</option>
+                    <option value="minor">⚠️ Minor Changes</option>
+                    <option value="major">🚫 Major Changes / Sanctions</option>
+                </select>
+                <div class="field-label" style="margin-top:8px;">Other External Factors</div>
+                <select id="external">
+                    <option value="none">✅ No Risk</option>
+                    <option value="strike">🛑 Strike / Closure</option>
+                    <option value="embargo">🚷 Embargo / Export Ban</option>
+                    <option value="cyber">💻 Cyberattack / Infrastructure Failure</option>
+                </select>
+            </div>
+        </div>
+
+        <button class="btn-analyze" onclick="startAnalysis()">
+            ⬡ ANALYZE
+        </button>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- RIGHT RESULTS PANEL -->
+    <div class="results-panel" style="position: relative;">
+        <div class="results-header">
+            <h3>ANALYSIS RESULT</h3>
+            <div id="result-badge" style="font-size: 10px; color: var(--text-dim); font-family: 'Orbitron', monospace; letter-spacing: 1px;">AWAITING</div>
+        </div>
+
+        <!-- Scanning overlay -->
+        <div class="scanning-overlay hidden" id="scanningOverlay">
+            <div class="scan-ring"></div>
+            <div class="scan-text">ANALYZING...</div>
+        </div>
+
+        <!-- Empty state -->
+        <div class="empty-state" id="emptyState">
+            <div class="empty-icon">🛰️</div>
+            <div class="empty-text">ANALYSIS NOT STARTED<br><br>SELECT A ROUTE AND<br>"ANALYZE" BUTTON<br>PRESS</div>
+        </div>
+
+        <!-- Results body -->
+        <div class="results-body" id="resultsBody" style="display: none;"></div>
+    </div>
+
+</div>
+
+<script>
+// ===== LOCATIONS =====
+const locations = {
+    "Bakı":         [40.4093, 49.8671],
+    "Gəncə":        [40.6828, 46.3606],
+    "Sumqayıt":     [40.5897, 49.6689],
+    "Lənkəran":     [38.7529, 48.8475],
+    "Şəki":         [41.1919, 47.1706],
+    "Ələt (Port)":  [39.9467, 49.4094],
+    "Yevlax":       [40.6167, 47.1500],
+    "Quba":         [41.3643, 48.5134],
+    "Astara":       [38.4560, 48.8751]
+};
+
+// Populate selects
+const originSel = document.getElementById('origin');
+const destSel = document.getElementById('destination');
+Object.keys(locations).forEach(city => {
+    originSel.add(new Option(city, city));
+    destSel.add(new Option(city, city));
+});
+destSel.value = "Gəncə";
+
+// ===== MAP =====
+const map = L.map('map', { zoomControl: false }).setView([40.2, 48.2], 7);
+L.control.zoom({ position: 'topright' }).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+}).addTo(map);
+
+let routeLine, animLine, markers = [];
+
+function clearMap() {
+    if (routeLine) map.removeLayer(routeLine);
+    if (animLine) map.removeLayer(animLine);
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+}
+
+function drawRoute(from, to, riskColor) {
+    clearMap();
+    const startCoords = locations[from];
+    const endCoords = locations[to];
+
+    // Background shadow line
+    const shadowLine = L.polyline([startCoords, endCoords], {
+        color: riskColor, weight: 12, opacity: 0.08
+    }).addTo(map);
+    markers.push(shadowLine);
+
+    // Solid base line
+    routeLine = L.polyline([startCoords, endCoords], {
+        color: riskColor, weight: 3, opacity: 0.6
+    }).addTo(map);
+
+    // Animated dashed line on top
+    animLine = L.polyline([startCoords, endCoords], {
+        color: '#fff', weight: 2, opacity: 0.8,
+        dashArray: '8 12',
+        dashOffset: '0'
+    }).addTo(map);
+
+    // Animate dashOffset using CSS
+    const pathEl = animLine.getElement();
+    if (pathEl) {
+        pathEl.style.animation = 'none';
+        pathEl.style.strokeDashoffset = '0';
+        let offset = 0;
+        const animFn = () => {
+            offset -= 1;
+            pathEl.style.strokeDashoffset = offset;
+            requestAnimationFrame(animFn);
+        };
+        animFn();
+    }
+
+    // Custom start marker
+    const startIcon = L.divIcon({
+        html: `<div style="width:14px;height:14px;background:${riskColor};border:3px solid #fff;border-radius:50%;box-shadow:0 0 12px ${riskColor};"></div>`,
+        className: '', iconAnchor: [7, 7]
+    });
+    const endIcon = L.divIcon({
+        html: `<div style="width:14px;height:14px;background:#fff;border:3px solid ${riskColor};border-radius:50%;box-shadow:0 0 12px ${riskColor};"></div>`,
+        className: '', iconAnchor: [7, 7]
+    });
+
+    // Labels
+    const fromLabel = L.divIcon({
+        html: `<div style="background:rgba(2,10,22,0.9);border:1px solid ${riskColor};color:#fff;padding:4px 10px;border-radius:20px;font-family:Rajdhani,sans-serif;font-size:13px;font-weight:600;white-space:nowrap;margin-top:12px;">📍 ${from}</div>`,
+        className: '', iconAnchor: [-6, 0]
+    });
+    const toLabel = L.divIcon({
+        html: `<div style="background:rgba(2,10,22,0.9);border:1px solid ${riskColor};color:#fff;padding:4px 10px;border-radius:20px;font-family:Rajdhani,sans-serif;font-size:13px;font-weight:600;white-space:nowrap;margin-top:12px;">🏁 ${to}</div>`,
+        className: '', iconAnchor: [-6, 0]
+    });
+
+    markers.push(
+        L.marker(startCoords, { icon: startIcon }).addTo(map),
+        L.marker(endCoords, { icon: endIcon }).addTo(map),
+        L.marker(startCoords, { icon: fromLabel }).addTo(map),
+        L.marker(endCoords, { icon: toLabel }).addTo(map)
+    );
+
+    map.fitBounds(routeLine.getBounds(), { padding: [80, 80] });
+}
+
+// ===== TRANSPORT SELECT =====
+let selectedTransport = 'truck';
+function selectTransport(el) {
+    document.querySelectorAll('.t-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    selectedTransport = el.dataset.val;
+}
+
+// ===== ANALYSIS =====
+function startAnalysis() {
+    const from = originSel.value;
+    const to = destSel.value;
+    const weather = document.getElementById('weather').value;
+    const cargo = document.getElementById('cargo').value;
+    const political = document.getElementById('political').value;
+    const regulatory = document.getElementById('regulatory').value;
+    const external = document.getElementById('external').value;
+
+    if (from === to) {
+        alert('Origin and destination cannot be the same!');
+        return;
+    }
+
+    // Show scanning
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('resultsBody').style.display = 'none';
+    document.getElementById('scanningOverlay').classList.remove('hidden');
+    document.getElementById('result-badge').textContent = 'SCANNING';
+
+    setTimeout(() => {
+        // Risk calculation
+        let riskScore = 20;
+
+        // Weather risks
+        if (weather === 'rain') riskScore += 20;
+        if (weather === 'storm') riskScore += 45;
+        if (selectedTransport === 'ship' && weather === 'storm') riskScore += 15;
+
+        // Cargo risks
+        if (cargo === 'haz') riskScore += 25;
+        if (cargo === 'cold' && weather !== 'clear') riskScore += 15;
+
+        // Political risks
+        if (political === 'tension') riskScore += 20;
+        if (political === 'conflict') riskScore += 45;
+
+        // Regulatory risks
+        if (regulatory === 'minor') riskScore += 15;
+        if (regulatory === 'major') riskScore += 35;
+
+        // External factor risks
+        if (external === 'strike') riskScore += 20;
+        if (external === 'embargo') riskScore += 40;
+        if (external === 'cyber') riskScore += 25;
+
+        riskScore = Math.min(riskScore, 99);
+
+        // Determine risk level
+        let riskClass, riskText, riskIcon, riskColor;
+        if (riskScore < 35) {
+            riskClass = 'safe'; riskText = 'SAFE'; riskIcon = '✅'; riskColor = '#00ff88';
+        } else if (riskScore < 65) {
+            riskClass = 'warn'; riskText = 'MEDIUM RISK'; riskIcon = '⚠️'; riskColor = '#ffaa00';
+        } else {
+            riskClass = 'critical'; riskText = 'CRITICAL RISK'; riskIcon = '🔴'; riskColor = '#ff3355';
+        }
+
+        // Transport info
+        const tMap = { truck: '🚛 Truck', train: '🚂 Railway', ship: '🚢 Sea' };
+        const cargoMap = { standart: '📦 Standard', haz: '⚠️ ADR Cargo', cold: '❄️ Reefer' };
+        const weatherMap = { clear: '☀️ Clear', rain: '🌧️ Rainy', storm: '⛈️ Storm' };
+        const politicalMap = { stable: '🟢 Stable', tension: '🟡 Tension', conflict: '🔴 Conflict' };
+        const regulatoryMap = { none: '✅ None', minor: '⚠️ Minor', major: '🚫 Major' };
+        const externalMap = { none: '✅ None', strike: '🛑 Strike', embargo: '🚷 Embargo', cyber: '💻 Cyberattack' };
+
+        // Distance (rough estimate)
+        const a = locations[from], b = locations[to];
+        const dist = Math.round(Math.sqrt(Math.pow((a[0]-b[0])*111,2) + Math.pow((a[1]-b[1])*85,2)));
+        const duration = Math.round(dist / (selectedTransport === 'train' ? 70 : selectedTransport === 'ship' ? 30 : 80));
+
+        // AI explanation
+        let aiText = '';
+        if (weather === 'storm') aiText += 'Strong Khazri winds from the Caspian Sea are severely impacting the route. ';
+        if (cargo === 'haz') aiText += 'ADR documents and special transit permits are required. ';
+        if (political === 'tension') aiText += '⚡ Political tension detected in the region — border crossing delays are likely. ';
+        if (political === 'conflict') aiText += '🔴 Active conflict makes this route critically dangerous. An alternative route is mandatory. ';
+        if (regulatory === 'minor') aiText += '📋 New regulatory requirements may require additional time for document preparation. ';
+        if (regulatory === 'major') aiText += '🚫 Major regulatory changes or sanctions may block cargo movement. Legal consultation is recommended. ';
+        if (external === 'strike') aiText += '🛑 A strike or closure may significantly disrupt transport services. ';
+        if (external === 'embargo') aiText += '🚷 Embargo conditions may result in the suspension of cargo transfers. ';
+        if (external === 'cyber') aiText += '💻 A cyberattack or infrastructure failure may paralyze logistics systems. ';
+        if (riskScore > 60) aiText += '🔴 Alternative route or railway transport is recommended.';
+        else if (riskScore > 35) aiText += '⚠️ Proceed with caution and keep live monitoring active.';
+        else aiText += '✅ Proceed with standard operating procedures.';
+
+        // Draw route on map
+        drawRoute(from, to, riskColor);
+
+        // Build results
+        const body = document.getElementById('resultsBody');
+        body.innerHTML = `
+            <div class="result-item">
+                <div class="risk-banner ${riskClass}">
+                    <div class="risk-icon-big">${riskIcon}</div>
+                    <div>
+                        <div class="risk-label">${riskText}</div>
+                        <div class="risk-score-text">${riskScore}<span style="font-size:14px;">/100</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="result-item">
+                <div class="risk-meter">
+                    <div class="risk-meter-label">
+                        <span>RISK LEVEL</span>
+                        <span>${riskScore}%</span>
+                    </div>
+                    <div class="meter-track">
+                        <div class="meter-fill" id="meterFill" style="width: 0%; background: linear-gradient(90deg, #00ff88, ${riskScore > 65 ? '#ff3355' : riskScore > 35 ? '#ffaa00' : '#00ff88'});"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="result-item">
+                <div class="stat-row">
+                    <div class="stat-box">
+                        <div class="stat-val">${dist} km</div>
+                        <div class="stat-lbl">Distance</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val">~${duration}h</div>
+                        <div class="stat-lbl">Duration</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="result-item">
+                <div class="info-card">
+                    <div class="info-card-title">Route Information</div>
+                    <div class="info-row">
+                        <span class="info-key">Origin</span>
+                        <span class="info-val">📍 ${from}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Destination</span>
+                        <span class="info-val">🏁 ${to}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Transport</span>
+                        <span class="info-val">${tMap[selectedTransport]}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Cargo Type</span>
+                        <span class="info-val">${cargoMap[cargo]}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Weather</span>
+                        <span class="info-val">${weatherMap[weather]}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Political Situation</span>
+                        <span class="info-val" style="color:${political === 'conflict' ? 'var(--danger)' : political === 'tension' ? 'var(--warning)' : 'var(--success)'};">${politicalMap[political]}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Regulatory Risk</span>
+                        <span class="info-val" style="color:${regulatory === 'major' ? 'var(--danger)' : regulatory === 'minor' ? 'var(--warning)' : 'var(--success)'};">${regulatoryMap[regulatory]}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">External Factor</span>
+                        <span class="info-val" style="color:${external !== 'none' ? 'var(--danger)' : 'var(--success)'};">${externalMap[external]}</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-key">Delay</span>
+                        <span class="info-val" style="color:${riskScore > 50 ? 'var(--danger)' : 'var(--success)'};">${riskScore > 50 ? '+2.5 hrs' : '~15 min'}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="result-item">
+                <div class="ai-rec">
+                    <div class="ai-rec-title"><div class="ai-dot"></div> XAI ANALYSIS</div>
+                    <div class="ai-rec-text">${aiText}</div>
+                </div>
+            </div>
+        `;
+
+        // Show results, hide scanning
+        document.getElementById('scanningOverlay').classList.add('hidden');
+        document.getElementById('resultsBody').style.display = 'flex';
+        document.getElementById('result-badge').textContent = riskText;
+        document.getElementById('result-badge').style.color = riskColor;
+
+        // Animate meter
+        setTimeout(() => {
+            document.getElementById('meterFill').style.width = riskScore + '%';
+        }, 100);
+
+    }, 1600);
+}
+
+// ===== CLOCK =====
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+    document.getElementById('hdate').textContent = now.toLocaleDateString('en-GB');
+}
+updateClock();
+setInterval(updateClock, 1000);
+</script>
+
+</body>
+</html>
